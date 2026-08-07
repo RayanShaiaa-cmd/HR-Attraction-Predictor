@@ -11,12 +11,12 @@ MODEL_PATH = Path(
 
 class EmployeePredictor:
 
-
     def __init__(self):
 
         self.model = self.load_model()
 
-
+    def get_model(self):
+        return self.model
 
     def load_model(self):
 
@@ -26,13 +26,10 @@ class EmployeePredictor:
                 "Model file not found. Train the model first."
             )
 
-
         return joblib.load(MODEL_PATH)
 
 
-
     def predict(self, employee_data: dict):
-
 
         data = pd.DataFrame(
             [employee_data]
@@ -49,24 +46,35 @@ class EmployeePredictor:
         )[0][1]
 
 
-        result = {
+        if probability >= 0.7:
+            risk = "High"
 
-            "prediction": (
+        elif probability >= 0.4:
+            risk = "Medium"
+
+        else:
+            risk = "Low"
+
+
+        return {
+
+            "prediction":
                 "Will Leave"
                 if prediction == 1
                 else
-                "Will Stay"
-            ),
+                "Will Stay",
 
-            "probability": round(
-                float(probability),
-                4
-            )
 
+            "probability":
+                round(
+                    float(probability),
+                    4
+                ),
+
+
+            "risk":
+                risk
         }
-
-
-        return result
 
 
 

@@ -2,17 +2,26 @@ import os
 import joblib
 import mlflow
 import mlflow.sklearn
+
 import pandas as pd
 
 from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
+from sklearn.preprocessing import (
+    OneHotEncoder,
+    StandardScaler
+)
+
 from sklearn.impute import SimpleImputer
 
-from sklearn.model_selection import train_test_split
-from sklearn.model_selection import GridSearchCV
+from sklearn.model_selection import (
+    train_test_split,
+    GridSearchCV
+)
 
 from sklearn.ensemble import RandomForestClassifier
+
 
 from sklearn.metrics import (
     accuracy_score,
@@ -21,100 +30,235 @@ from sklearn.metrics import (
     f1_score
 )
 
-# -----------------------------
-# Load Dataset
-# -----------------------------
 
-DATA_PATH = r"C:\Users\hp\Desktop\منوعات\MLOps\HR Model\data\WA_Fn-UseC_-HR-Employee-Attrition.csv"
+# =====================================
+# Dataset
+# =====================================
+
+DATA_PATH = (
+    r"C:\Users\hp\Desktop\منوعات\MLOps\HR Model\data\WA_Fn-UseC_-HR-Employee-Attrition.csv"
+)
+
 
 df = pd.read_csv(DATA_PATH)
 
-# -----------------------------
-# Target
-# -----------------------------
 
-df["Attrition"] = df["Attrition"].map({
-    "Yes": 1,
-    "No": 0
-})
 
-X = df.drop("Attrition", axis=1)
+# =====================================
+# Target Encoding
+# =====================================
+
+df["Attrition"] = df["Attrition"].map(
+    {
+        "Yes": 1,
+        "No": 0
+    }
+)
+
+
+X = df.drop(
+    "Attrition",
+    axis=1
+)
+
+
 y = df["Attrition"]
 
-# -----------------------------
-# Columns
-# -----------------------------
 
-numeric_features = X.select_dtypes(include=["int64", "float64"]).columns
 
-categorical_features = X.select_dtypes(include=["object"]).columns
+# =====================================
+# Feature Types
+# =====================================
 
-# -----------------------------
+numeric_features = X.select_dtypes(
+    include=[
+        "int64",
+        "float64"
+    ]
+).columns
+
+
+categorical_features = X.select_dtypes(
+    include=[
+        "object"
+    ]
+).columns
+
+
+
+# =====================================
 # Preprocessing
-# -----------------------------
+# =====================================
 
-numeric_pipeline = Pipeline([
-    ("imputer", SimpleImputer(strategy="median")),
-    ("scaler", StandardScaler())
-])
+numeric_pipeline = Pipeline(
 
-categorical_pipeline = Pipeline([
-    ("imputer", SimpleImputer(strategy="most_frequent")),
-    ("encoder", OneHotEncoder(handle_unknown="ignore"))
-])
+    steps=[
 
-preprocessor = ColumnTransformer([
-    ("num", numeric_pipeline, numeric_features),
-    ("cat", categorical_pipeline, categorical_features)
-])
+        (
+            "imputer",
+            SimpleImputer(
+                strategy="median"
+            )
+        ),
 
-# -----------------------------
-# Pipeline
-# -----------------------------
+        (
+            "scaler",
+            StandardScaler()
+        )
 
-pipeline = Pipeline([
+    ]
 
-    ("preprocessor", preprocessor),
+)
 
-    ("classifier", RandomForestClassifier(random_state=42))
 
-])
 
-# -----------------------------
-# Hyperparameters
-# -----------------------------
+categorical_pipeline = Pipeline(
+
+    steps=[
+
+        (
+            "imputer",
+            SimpleImputer(
+                strategy="most_frequent"
+            )
+        ),
+
+        (
+            "encoder",
+            OneHotEncoder(
+                handle_unknown="ignore"
+            )
+        )
+
+    ]
+
+)
+
+
+
+preprocessor = ColumnTransformer(
+
+    transformers=[
+
+        (
+            "num",
+            numeric_pipeline,
+            numeric_features
+        ),
+
+        (
+            "cat",
+            categorical_pipeline,
+            categorical_features
+        )
+
+    ]
+
+)
+
+
+
+# =====================================
+# Model Pipeline
+# =====================================
+
+pipeline = Pipeline(
+
+    steps=[
+
+        (
+            "preprocessor",
+            preprocessor
+        ),
+
+
+        (
+            "classifier",
+            RandomForestClassifier(
+                random_state=42
+            )
+        )
+
+    ]
+
+)
+
+
+
+# =====================================
+# Hyper Parameters
+# =====================================
 
 param_grid = {
 
-    "classifier__n_estimators": [100, 200],
 
-    "classifier__max_depth": [5, 10, None],
+    "classifier__n_estimators":
 
-    "classifier__min_samples_split": [2, 5]
+        [
+            100,
+            200
+        ],
+
+
+    "classifier__max_depth":
+
+        [
+            5,
+            10,
+            None
+        ],
+
+
+    "classifier__min_samples_split":
+
+        [
+            2,
+            5
+        ]
 
 }
 
-# -----------------------------
-# Split
-# -----------------------------
+
+
+# =====================================
+# Train Test Split
+# =====================================
 
 X_train, X_test, y_train, y_test = train_test_split(
 
     X,
+
     y,
+
     test_size=0.2,
+
     random_state=42,
+
     stratify=y
 
 )
 
-# -----------------------------
-# MLflow
-# -----------------------------
 
-mlflow.set_experiment("Employee Attrition")
+
+# =====================================
+# MLflow
+# =====================================
+
+mlflow.set_tracking_uri(
+    "http://localhost:5000"
+)
+
+
+mlflow.set_experiment(
+    "Employee Attrition"
+)
+
+
 
 with mlflow.start_run():
+
+
+    # Grid Search
 
     grid = GridSearchCV(
 
@@ -130,74 +274,160 @@ with mlflow.start_run():
 
     )
 
-    grid.fit(X_train, y_train)
+
+    grid.fit(
+        X_train,
+        y_train
+    )
+
 
     best_model = grid.best_estimator_
 
-    predictions = best_model.predict(X_test)
 
-    accuracy = accuracy_score(y_test, predictions)
 
-    precision = precision_score(y_test, predictions)
+    # Prediction
 
-    recall = recall_score(y_test, predictions)
+    predictions = best_model.predict(
+        X_test
+    )
 
-    f1 = f1_score(y_test, predictions)
 
-    print("=" * 40)
 
-    print("Best Parameters")
+    # Metrics
 
-    print(grid.best_params_)
+    accuracy = accuracy_score(
+        y_test,
+        predictions
+    )
 
-    print("=" * 40)
 
-    print(f"Accuracy : {accuracy:.4f}")
+    precision = precision_score(
+        y_test,
+        predictions
+    )
 
-    print(f"Precision: {precision:.4f}")
 
-    print(f"Recall   : {recall:.4f}")
+    recall = recall_score(
+        y_test,
+        predictions
+    )
 
-    print(f"F1 Score : {f1:.4f}")
 
-    print("=" * 40)
+    f1 = f1_score(
+        y_test,
+        predictions
+    )
 
-    # -------------------------
+
+
+    print("=" * 50)
+
+    print("Best Parameters:"
+    )
+
+    print(
+        grid.best_params_
+    )
+
+
+    print("-" * 50)
+
+    print(
+        f"Accuracy : {accuracy:.4f}"
+    )
+
+    print(
+        f"Precision: {precision:.4f}"
+    )
+
+    print(
+        f"Recall   : {recall:.4f}"
+    )
+
+    print(
+        f"F1 Score : {f1:.4f}"
+    )
+
+    print("=" * 50)
+
+
+
+    # =================================
     # Log Parameters
-    # -------------------------
+    # =================================
 
-    mlflow.log_params(grid.best_params_)
+    mlflow.log_params(
+        grid.best_params_
+    )
 
-    # -------------------------
+
+
+    # =================================
     # Log Metrics
-    # -------------------------
+    # =================================
 
-    mlflow.log_metric("Accuracy", accuracy)
+    mlflow.log_metric(
+        "Accuracy",
+        accuracy
+    )
 
-    mlflow.log_metric("Precision", precision)
 
-    mlflow.log_metric("Recall", recall)
+    mlflow.log_metric(
+        "Precision",
+        precision
+    )
 
-    mlflow.log_metric("F1 Score", f1)
 
-    # -------------------------
-    # Save Model
-    # -------------------------
+    mlflow.log_metric(
+        "Recall",
+        recall
+    )
 
-    os.makedirs("models", exist_ok=True)
 
-    joblib.dump(best_model, "models/employee_attrition.pkl")
+    mlflow.log_metric(
+        "F1 Score",
+        f1
+    )
 
-    # -------------------------
-    # Log Model
-    # -------------------------
+
+
+    # =================================
+    # Save Local Model
+    # =================================
+
+    os.makedirs(
+        "models",
+        exist_ok=True
+    )
+
+
+    joblib.dump(
+
+        best_model,
+
+        "models/employee_attrition.pkl"
+
+    )
+
+
+
+    # =================================
+    # Register Model in MLflow
+    # =================================
 
     mlflow.sklearn.log_model(
 
         sk_model=best_model,
 
-        artifact_path="Employee_Attrition_Model"
+        artifact_path="model",
+
+        registered_model_name=
+        "Employee_Attrition_Model"
 
     )
 
-print("\nTraining Finished Successfully!")
+
+
+print(
+    "\nTraining Finished Successfully!"
+)
